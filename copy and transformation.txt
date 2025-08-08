@@ -1,0 +1,167 @@
+// Database to manage stage objects, fileformats etc.
+// container which is used to store object  => table/ view/ stage/ fileformat
+CREATE OR REPLACE DATABASE MANAGE_DB;
+
+
+-- creating schema 
+CREATE OR REPLACE SCHEMA external_stages;
+
+
+// Creating external stage
+
+CREATE OR REPLACE STAGE MANAGE_DB.external_stages.aws_stage
+    url='s3://regex2025/'
+    credentials=(aws_key_id='AKIAZ5TC5NBNCMHVDTRJ' aws_secret_key='OoVpn+zW/ksVodVIdqLUa4vLPPZCFZcitHqz3Ckc');
+
+
+// Description of external stage
+
+DESC STAGE MANAGE_DB.external_stages.aws_stage; 
+list  @aws_stage;
+    
+    
+
+// List files in stage -- to refer to stage use the @stagenam
+LIST @aws_stage;
+
+-- creating table in snowflake table
+create or replace database our_first_db;
+CREATE OR REPLACE TABLE OUR_FIRST_DB.PUBLIC.RATINGS123 (
+    userid int,
+    movieid int,
+    rating float,
+    `timestamp` int) ;
+
+SELECT * FROM OUR_FIRST_DB.PUBLIC.RATINGS123;
+
+-- copy command is used to copy data from external locatipon tp stage
+-- stage to snowflake table ( ratings123)
+
+-- copy data into stage (gives error as database is different)
+COPY INTO OUR_FIRST_DB.PUBLIC.RATINGS123
+    FROM @manage_db.external_stages.aws_stage
+    file_format = (type = csv field_delimiter=',', skip_header=1 );
+
+SELECT * FROM OUR_FIRST_DB.PUBLIC.RATINGS123;
+
+    
+COPY INTO OUR_FIRST_DB.PUBLIC.ORDERS
+    FROM @MANAGE_DB.external_stages.aws_stage
+    file_format= (type = csv field_delimiter=',' skip_header=1);
+
+
+
+-- checking stage
+list @MANAGE_DB.external_stages.aws_stage;
+
+
+COPY INTO OUR_FIRST_DB.PUBLIC.ratings123
+    FROM @MANAGE_DB.external_stages.aws_stage
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files = ('ratings.csv');
+
+
+-- multiple files
+
+COPY INTO OUR_FIRST_DB.PUBLIC.ratings123
+    FROM @MANAGE_DB.external_stages.aws_stage
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files = ('ratings.csv','ratings2.csv');
+
+delete from OUR_FIRST_DB.PUBLIC.ratings123;
+select * from OUR_FIRST_DB.PUBLIC.ratings123;
+-- in case we run the copy command snowflake will not allow
+-- AS it store METADATA OF THE FILES FOR WHICH THE DATA IS ALREADY STORED
+
+
+SELECT * FROM OUR_FIRST_DB.PUBLIC.ratings123;
+
+
+//Load data using copy command but with pattern  ( pattern in csv files)
+list @manage_db.external_stages.aws_stage;
+
+CREATE OR REPLACE TABLE OUR_FIRST_DB.PUBLIC.RATINGS123 (
+    userid int,
+    movieid int,
+    rating float,
+    `timestamp` int) ;
+    
+COPY INTO OUR_FIRST_DB.PUBLIC.ratings123
+    FROM @MANAGE_DB.external_stages.aws_stage
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    pattern='.*ratings.*';
+
+// -----------------------
+select * from OUR_FIRST_DB.PUBLIC.ratings123;
+-- userid, movieid  <=  stage ( ratings(4))
+
+
+// Transform data
+CREATE OR REPLACE TABLE OUR_FIRST_DB.PUBLIC.ORDERS_EX (
+    userid int,
+    movieid int) ;
+
+    -- copy from  as select
+list @MANAGE_DB.external_stages.aws_stage;  
+COPY INTO OUR_FIRST_DB.PUBLIC.ORDERS_EX
+    FROM (select s.$1, s.$2 from @MANAGE_DB.external_stages.aws_stage s)
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('ratings.csv');
+
+select * from OUR_FIRST_DB.PUBLIC.ORDERS_EX ;
+
+select * from OUR_FIRST_DB.PUBLIC.ORDERS_EX;
+
+
+// ------------- copying the content but with chnages in the data
+// only few sql function is suported
+CREATE OR REPLACE TABLE OUR_FIRST_DB.PUBLIC.ORDERS_EX (
+    userid int,
+    movieid int,
+    type  varchar(20)) ;
+
+    select * from OUR_FIRST_DB.PUBLIC.ORDERS_EX;
+
+COPY INTO OUR_FIRST_DB.PUBLIC.ORDERS_EX
+    FROM (select 
+            s.$1,
+            s.$2, 
+            CASE WHEN s.$3 > 3 THEN 'Good movie' ELSE 'bad movie' END 
+          from @MANAGE_DB.external_stages.aws_stage s)
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('ratings.csv');
+
+-- file information can be store in form of object
+-- may use substring function substring(s.$5,1,5) 
+
+
+
+
+// adding only two column in table  -- providing two column in table to copy data in rest column
+-- null will be provided
+
+COPY INTO OUR_FIRST_DB.PUBLIC.ORDERS_EX (userid,movieid)
+    FROM (select 
+            s.$1,
+            s.$3
+          from @MANAGE_DB.external_stages.aws_stage s)
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('OrderDetails.csv');
+
+
+
+// ORDER_ID number autoincrement start 1 increment 1 ( primary key)
+
+
+// ------------------------------------------------
+
+// Publicly accessible staging area    
+
+CREATE OR REPLACE STAGE MANAGE_DB.external_stages.aws_stage
+    url='s3://bucketsnowflakes3';
+
+// Alter external stage   
+
+ALTER STAGE aws_stage
+    SET credentials=(aws_key_id='XYZ_DUMMY_ID' aws_secret_key='987xyz');
+    

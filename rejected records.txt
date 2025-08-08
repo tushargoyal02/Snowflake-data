@@ -1,0 +1,104 @@
+---- 1) Saving rejected files after VALIDATION_MODE ---- 
+
+CREATE OR REPLACE TABLE  COPY_DB.PUBLIC.ORDERS (
+    ORDER_ID VARCHAR(30),
+    AMOUNT VARCHAR(30),
+    PROFIT INT,
+    QUANTITY INT,
+    CATEGORY VARCHAR(30),
+    SUBCATEGORY VARCHAR(30));
+
+
+
+    COPY INTO COPY_DB.PUBLIC.ORDERS
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    pattern='.*Order.*'
+    VALIDATION_MODE = RETURN_ERRORS;
+
+
+// Storing rejected /failed results in a table
+CREATE OR REPLACE TABLE rejected AS 
+select rejected_record from table(result_scan(last_query_id()));
+
+
+
+
+-- Adding additional records --  ( FOR FUTURE DATA)
+INSERT INTO rejected
+select rejected_record from table(result_scan(last_query_id()));
+
+
+
+-- VALIDATE FILE LOADED WITH COPY COMMAND and return all rows
+
+COPY INTO COPY_DB.PUBLIC.ORDERS
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    pattern='.*Order.*'
+    ON_ERROR=CONTINUE;
+  
+  
+select * from table(validate(orders, job_id => '_last'));
+
+
+
+
+
+
+-- define size of data read  ( LIMIT IS DEFINED FOR ALL SIZE COMBINED)
+//Load data using copy command
+COPY INTO COPY_DB.PUBLIC.ORDERS
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    pattern='.*Order.*'
+    SIZE_LIMIT=20000;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-----------------   TESTING
+CREATE OR REPLACE TABLE copy_db.PUBLIC.RATINGS123 (
+    userid int,
+    movieid int) ;
+
+COPY INTO COPY_DB.PUBLIC.RATINGS123
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('rating_2col.csv','ratingsError.csv')
+    on_ERROR='CONTINUE';
+
+
+
+select * from TABLE( RESULT_SCAN(  LAST_QUERY_ID() )  );
+
+
+select * from table(  validate( ratings123, job_id => '_last'));
+
+list @aws_stage_copy;
+-- 1904349 , 2483723
+
+CREATE OR REPLACE TABLE copy_db.PUBLIC.RATINGS123 (
+    userid int,
+    movieid int, 
+    rating float, 
+    `timestamp` int) ;
+
+COPY INTO COPY_DB.PUBLIC.RATINGS123
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('ratings.csv','ratingscopy.csv', 'ratings2.csv', 'ratingtest.csv')
+    SIZE_LIMIT=55;
+     --        1904349
+    --         

@@ -1,0 +1,107 @@
+---- VALIDATION_MODE ----
+// Prepare database & table
+CREATE OR REPLACE DATABASE COPY_DB;
+
+
+CREATE OR REPLACE TABLE copy_db.PUBLIC.RATINGS123 (
+    userid int,
+    movieid int,
+    rating float,
+    `timestamp` int) ;
+
+
+CREATE OR REPLACE STAGE COPY_DB.PUBLIC.aws_stage_copy
+    url='s3://regex2025/'
+    credentials=(aws_key_id='AKIAZ5TC5NBNCMHVDTRJ' aws_secret_key='OoVpn+zW/ksVodVIdqLUa4vLPPZCFZcitHqz3Ckc');
+
+LIST @COPY_DB.PUBLIC.aws_stage_copy;
+  
+    
+ //Load data using copy command   <-  RETURNING THOSE ERROR WHICH MAY HAVE ISSUES
+ // ALL ERRORS WILL BE RETURNED
+
+
+CREATE OR REPLACE TABLE copy_db.PUBLIC.RATINGS123 (
+    userid int,
+    movieid int) ;
+ 
+delete from ratings123;
+COPY INTO COPY_DB.PUBLIC.RATINGS123
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('ratingsError.csv')
+    on_ERROR='ABORT_STATEMENT';
+
+CREATE OR REPLACE TABLE copy_db.PUBLIC.RATINGS123 (
+    userid int,
+    movieid int) ;
+
+COPY INTO COPY_DB.PUBLIC.RATINGS123
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('rating_2col.csv','ratingsError.csv')
+    on_ERROR='SKIP_FILE_6';
+
+COPY INTO COPY_DB.PUBLIC.RATINGS123
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('ratingsError.csv','rating_2col.csv')
+    on_ERROR='SKIP_FILE';
+    
+SELECT * FROM copy_db.PUBLIC.RATINGS123;    
+
+list @aws_stage_copy;
+
+
+-- validation mode 
+CREATE OR REPLACE TABLE copy_db.PUBLIC.RATINGS123 (
+    userid int,
+    movieid int) ;
+    
+COPY INTO COPY_DB.PUBLIC.RATINGS123
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('ratingsError.csv')
+    validation_mode=RETURN_2_ROWS;
+
+COPY INTO COPY_DB.PUBLIC.RATINGS123
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    files=('ratingsError.csv')
+    validation_mode=RETURN_Errors;
+
+select * from copy_db.PUBLIC.RATINGS123 ;
+
+
+
+// VALIDATING ONLY 5 ROWS 
+COPY INTO COPY_DB.PUBLIC.ORDERS
+    FROM @aws_stage_copy
+    file_format= (type = csv field_delimiter=',' skip_header=1)
+    pattern='.*Order.*'
+   VALIDATION_MODE = RETURN_5_ROWS ;
+
+
+
+--- Use files with errors ---
+
+create or replace stage copy_db.public.aws_stage_copy
+    url ='s3://snowflakebucket-copyoption/returnfailed/';
+    
+list @copy_db.public.aws_stage_copy;
+
+-- show all errors --
+copy into copy_db.public.orders
+    from @copy_db.public.aws_stage_copy
+    file_format = (type=csv field_delimiter=',' skip_header=1)
+    pattern='.*Order.*'
+    validation_mode=return_errors;
+
+-- validate first n rows --
+copy into copy_db.public.orders
+    from @copy_db.public.aws_stage_copy
+    file_format = (type=csv field_delimiter=',' skip_header=1)
+    pattern='.*error.*'
+    validation_mode=return_1_rows;
+    
+    
