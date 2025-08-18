@@ -1,0 +1,88 @@
+           
+// Setting up table
+
+CREATE OR REPLACE STAGE MANAGE_DB.external_stages.time_travel_stage
+    url='s3://regex2025/csv/snowpipe/'
+    credentials=(aws_key_id='AKIAZ5TC5NBNJKV4B3OT' aws_secret_key='hjTkQZXQOlFC9imKchDaKMR5Hq4oOurukp+/ENqf')
+    file_format = MANAGE_DB.file_formats.csv_file;;
+    
+
+CREATE OR REPLACE TABLE OUR_FIRST_DB.public.customers (
+   userid int, 
+    movieid int, 
+    rating float,
+    `timestamp` int
+    );
+    
+    
+
+COPY INTO OUR_FIRST_DB.public.customers
+from @MANAGE_DB.external_stages.time_travel_stage
+files = ('ratings.csv');
+
+SELECT * FROM OUR_FIRST_DB.public.customers;
+
+
+// UNDROP command - Tables
+// dropping table
+DROP TABLE OUR_FIRST_DB.public.customers;
+
+SELECT * FROM OUR_FIRST_DB.public.customers;
+
+UNDROP TABLE OUR_FIRST_DB.public.customers;
+
+
+// UNDROP command - Schemas
+
+DROP SCHEMA OUR_FIRST_DB.public;
+
+SELECT * FROM OUR_FIRST_DB.public.customers;
+
+UNDROP SCHEMA OUR_FIRST_DB.public;
+
+
+// UNDROP command - Database
+
+DROP DATABASE OUR_FIRST_DB;
+
+SELECT * FROM OUR_FIRST_DB.public.customers;
+
+UNDROP DATABASE OUR_FIRST_DB;
+
+
+
+
+
+// Restore replaced table 
+
+
+UPDATE OUR_FIRST_DB.public.customers
+SET userid=299999;
+
+
+UPDATE OUR_FIRST_DB.public.customers
+SET userid=8888888;
+
+
+select * from OUR_FIRST_DB.public.customers before (statement => '01be4b41-3201-da28-000e-e9420003c8e2');
+// // // Undroping a with a name that already exists
+
+CREATE OR REPLACE TABLE OUR_FIRST_DB.public.customers as
+SELECT * FROM OUR_FIRST_DB.public.customers before (statement => '01be4b41-3201-da28-000e-e9420003c8e2');
+
+select * from OUR_FIRST_DB.public.customers;
+-- 
+CREATE OR REPLACE TABLE OUR_FIRST_DB.public.customers as
+SELECT * FROM OUR_FIRST_DB.public.customers before (statement => '01be4b41-3201-d9e6-000e-e9420003af8e');
+
+
+SELECT * FROM OUR_FIRST_DB.public.customers;
+
+UNDROP table OUR_FIRST_DB.public.customers;
+
+ALTER TABLE OUR_FIRST_DB.public.customers
+RENAME TO OUR_FIRST_DB.public.customers_wrong;
+
+
+DESC table OUR_FIRST_DB.public.customers;
+    
